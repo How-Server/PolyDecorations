@@ -99,7 +99,6 @@
   "block.polydecorations.warped_sign_post": "扭曲蕈木告示牌",
   "block.polydecorations.cherry_sign_post": "櫻花木告示牌",
   "block.polydecorations.nether_brick_sign_post": "地獄磚告示牌",
-
   "block.polydecorations.white_sleeping_bag": "白色睡袋",
   "block.polydecorations.orange_sleeping_bag": "橙色睡袋",
   "block.polydecorations.magenta_sleeping_bag": "洋紅色睡袋",
@@ -116,7 +115,6 @@
   "block.polydecorations.green_sleeping_bag": "綠色睡袋",
   "block.polydecorations.red_sleeping_bag": "紅色睡袋",
   "block.polydecorations.black_sleeping_bag": "黑色睡袋",
-
   "block.polydecorations.brazier": "火盆",
   "block.polydecorations.soul_brazier": "靈魂火盆",
   "block.polydecorations.copper_brazier": "銅製火盆",
@@ -133,7 +131,6 @@
   "block.polydecorations.cardboard_box": "瓦楞紙箱",
   "block.polydecorations.rope": "繩子",
   "block.polydecorations.wind_chime": "風鈴",
-
   "item.polydecorations.stone_statue": "石頭雕像",
   "item.polydecorations.deepslate_statue": "深板岩雕像",
   "item.polydecorations.blackstone_statue": "黑石雕像",
@@ -193,10 +190,8 @@
   "item.polydecorations.mangrove_statue": "紅樹林木雕像",
   "item.polydecorations.warped_statue": "扭曲蕈木雕像",
   "item.polydecorations.cherry_statue": "櫻花木雕像",
-
   "item.polydecorations.trowel": "鏝刀",
   "item.polydecorations.hammer": "鐵鎚",
-
   "item.polydecorations.canvas": "畫布",
   "item.polydecorations.canvas.empty": "空白畫布",
   "item.polydecorations.canvas.waxed": "打蠟畫布",
@@ -209,19 +204,15 @@
   "item.polydecorations.canvas.tooltip.2": "使用 %s 更改亮度",
   "item.polydecorations.canvas.tooltip.3": "使用 %s 清除像素",
   "item.polydecorations.canvas.tooltip.4": "使用 %s 在 3x3 區域應用非慣用手物品",
-
   "entity.polydecorations.canvas": "畫布",
   "entity.polydecorations.statue": "雕像",
   "entity.polydecorations.seat": "座位",
   "entity.polydecorations.first_leash_fence_knot": "皮帶繩結",
-
   "text.polydecorations.someones": "%s 的 %s",
   "text.polydecorations.your": "您的 %s",
   "text.polydecorations.tooltip.any_dye": "任何染料",
   "text.polydecorations.tooltip.coal_and_bone_meal": "煤炭和骨粉",
-
   "text.polydecorations.tied": "繫上",
-
   "subtitles.polydecorations.entity.canvas.break": "畫布破裂",
   "subtitles.polydecorations.entity.canvas.place": "畫布放置",
   "subtitles.polydecorations.block.trashcan.open": "垃圾桶打開",
@@ -232,5 +223,4 @@
   "subtitles.polydecorations.block.cardboard_box.open": "瓦楞紙箱打開",
   "subtitles.polydecorations.block.cardboard_box.close": "瓦楞紙箱關閉",
   "subtitles.polydecorations.block.wind_chime.chime": "風鈴聲"
-
 }

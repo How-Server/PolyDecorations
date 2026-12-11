@@ -5,8 +5,10 @@ import eu.pb4.polymer.core.api.block.PolymerBlock;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.util.CommonColors;
 import org.jetbrains.annotations.Nullable;
-import xyz.nucleoid.packettweaker.PacketContext;
+import net.fabricmc.fabric.api.networking.v1.context.PacketContext;
 
 import java.util.Arrays;
 import java.util.List;
@@ -29,15 +31,15 @@ import net.minecraft.world.level.block.Block;
 
 public class WindChimeItem extends FactoryBlockItem {
 	private static final Int2ObjectOpenHashMap<DyeColor> BY_COLOR = new Int2ObjectOpenHashMap<>(Arrays.stream(DyeColor.values())
-			.collect(Collectors.toMap(DyeColor::getTextureDiffuseColor, Function.identity())));
+			.collect(Collectors.toMap(CommonColors.TEXTURE_TINT_COLORS::pick, Function.identity())));
 
 	public <T extends Block & PolymerBlock> WindChimeItem(T block, Properties settings) {
 		super(block, settings.component(DecorationsDataComponents.WIND_CHIME_COLOR, IntList.of()));
 	}
 
 	@Override
-	public void modifyBasePolymerItemStack(ItemStack out, ItemStack stack, PacketContext context) {
-		super.modifyBasePolymerItemStack(out, stack, context);
+	public void modifyBasePolymerItemStack(ItemStack out, ItemStack stack, PacketContext context, HolderLookup.Provider lookup) {
+		super.modifyBasePolymerItemStack(out, stack, context, lookup);
 		var color = stack.get(DecorationsDataComponents.WIND_CHIME_COLOR);
 		if (color == null || color.isEmpty()) {
 			return;

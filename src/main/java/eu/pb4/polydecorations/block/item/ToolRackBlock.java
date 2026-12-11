@@ -21,6 +21,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Containers;
@@ -47,7 +49,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
-import xyz.nucleoid.packettweaker.PacketContext;
+import net.fabricmc.fabric.api.networking.v1.context.PacketContext;
 
 public class ToolRackBlock extends BaseEntityBlock implements FactoryBlock, PolymerTexturedBlock, QuickWaterloggable, SimpleParticleBlock {
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -57,7 +59,7 @@ public class ToolRackBlock extends BaseEntityBlock implements FactoryBlock, Poly
         super(settings);
         this.registerDefaultState(this.defaultBlockState().setValue(WATERLOGGED, false));
         this.base = base;
-        ModInit.LATE_INIT.add(() -> DecorationsBlockEntities.TOOL_RACK.addSupportedBlock(this));
+        ModInit.LATE_INIT.add(() -> DecorationsBlockEntities.TOOL_RACK.addValidBlock(this));
     }
 
     @Override
@@ -107,11 +109,13 @@ public class ToolRackBlock extends BaseEntityBlock implements FactoryBlock, Poly
                     be.setItem(slot, playerStack.copyWithCount(1));
                     playerStack.shrink(1);
                     be.setChanged();
+                    world.playSound(null, pos, SoundEvents.SHELF_PLACE_ITEM, SoundSource.BLOCKS, 1, 1);
                     return InteractionResult.SUCCESS_SERVER;
                 } else if (!currentStack.isEmpty() && playerStack.isEmpty()) {
                     be.setItem(slot, ItemStack.EMPTY);
                     player.setItemInHand(InteractionHand.MAIN_HAND, currentStack);
                     be.setChanged();
+                    world.playSound(null, pos, SoundEvents.SHELF_TAKE_ITEM, SoundSource.BLOCKS, 1, 1);
                     return InteractionResult.SUCCESS_SERVER;
                 }
 
@@ -136,12 +140,7 @@ public class ToolRackBlock extends BaseEntityBlock implements FactoryBlock, Poly
     }
 
     public FluidState getFluidState(BlockState state) {
-        return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(state);
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return null;
+        return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource() : super.getFluidState(state);
     }
 
     @Nullable
@@ -160,7 +159,7 @@ public class ToolRackBlock extends BaseEntityBlock implements FactoryBlock, Poly
         private final ItemDisplayElement[] items = new ItemDisplayElement[4];
 
         public Model(BlockState state) {
-            this.main = ItemDisplayElementUtil.createSolid(state.getBlock().asItem());
+            this.main = ItemDisplayElementUtil.createSimple(state.getBlock().asItem());
             this.main.setItemDisplayContext(ItemDisplayContext.NONE);
             this.main.setDisplaySize(1, 1);
 

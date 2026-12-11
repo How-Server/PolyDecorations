@@ -2,6 +2,7 @@ package eu.pb4.polydecorations.ui;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.mojang.datafixers.util.Pair;
 import eu.pb4.factorytools.api.virtualentity.ItemDisplayElementUtil;
 import eu.pb4.polydecorations.ModInit;
 import eu.pb4.polydecorations.util.ResourceUtils;
@@ -12,14 +13,16 @@ import it.unimi.dsi.fastutil.chars.*;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import javax.imageio.ImageIO;
+
+import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Tuple;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.DyedItemColor;
 import java.awt.image.BufferedImage;
@@ -54,10 +57,10 @@ public class UiResourceCreator {
 
     private static final List<SlicedTexture> VERTICAL_PROGRESS = new ArrayList<>();
     private static final List<SlicedTexture> HORIZONTAL_PROGRESS = new ArrayList<>();
-    private static final List<Tuple<Identifier, String>> SIMPLE_MODEL = new ArrayList<>();
+    private static final List<Pair<Identifier, String>> SIMPLE_MODEL = new ArrayList<>();
     private static final Char2IntMap SPACES = new Char2IntOpenHashMap();
     private static final Char2ObjectMap<Identifier> TEXTURES = new Char2ObjectOpenHashMap<>();
-    private static final Object2ObjectMap<Tuple<Character, Character>, Identifier> TEXTURES_POLYDEX = new Object2ObjectOpenHashMap<>();
+    private static final Object2ObjectMap<Pair<Character, Character>, Identifier> TEXTURES_POLYDEX = new Object2ObjectOpenHashMap<>();
     private static final List<String> TEXTURES_NUMBERS = new ArrayList<>();
     private static char character = 'a';
 
@@ -66,30 +69,30 @@ public class UiResourceCreator {
 
     public static Supplier<GuiElementBuilder> icon16(String path) {
         var model = genericIconRaw(Items.ALLIUM, path, BASE_MODEL);
-        return () -> GuiElementBuilder.from(model).setName(Component.empty()).hideDefaultTooltip();
+        return () -> new GuiElementBuilder(model).setName(Component.empty()).hideDefaultTooltip();
     }
 
     public static Supplier<GuiElementBuilder> icon32(String path) {
         var model = genericIconRaw(Items.ALLIUM, path, X32_MODEL);
-        return () -> GuiElementBuilder.from(model).setName(Component.empty()).hideDefaultTooltip();
+        return () -> new GuiElementBuilder(model).setName(Component.empty()).hideDefaultTooltip();
     }
 
     public static IntFunction<GuiElementBuilder> icon32Color(String path) {
         var model = genericIconRaw(Items.LEATHER_LEGGINGS, path, X32_MODEL);
         return (i) -> {
-            var b = GuiElementBuilder.from(model).setName(Component.empty()).hideDefaultTooltip();
+            var b = new GuiElementBuilder(model).setName(Component.empty()).hideDefaultTooltip();
             b.setComponent(DataComponents.DYED_COLOR, new DyedItemColor(i));
             return b;
         };
     }
 
     public static IntFunction<GuiElementBuilder> icon16(String path, int size) {
-        var models = new ItemStack[size];
+        var models = new ItemStackTemplate[size];
 
         for (var i = 0; i < size; i++) {
             models[i] = genericIconRaw(Items.ALLIUM, path + "_" + i, BASE_MODEL);
         }
-        return (i) -> GuiElementBuilder.from(models[i]).setName(Component.empty()).hideDefaultTooltip();
+        return (i) -> new GuiElementBuilder(models[i]).setName(Component.empty()).hideDefaultTooltip();
     }
 
     public static IntFunction<GuiElementBuilder> horizontalProgress16(String path, int start, int stop, boolean reverse) {
@@ -118,21 +121,22 @@ public class UiResourceCreator {
 
     public static IntFunction<GuiElementBuilder> genericProgress(String path, int start, int stop, boolean reverse, String base, List<SlicedTexture> progressType) {
 
-        var models = new ItemStack[stop - start];
+        var models = new ItemStackTemplate[stop - start];
 
         progressType.add(new SlicedTexture(path, start, stop, reverse));
 
         for (var i = start; i < stop; i++) {
             models[i - start] = genericIconRaw(Items.ALLIUM,  "gen/" + path + "_" + i, base);
         }
-        return (i) -> GuiElementBuilder.from(models[i]).setName(Component.empty()).hideDefaultTooltip();
+        return (i) -> new GuiElementBuilder(models[i]).setName(Component.empty()).hideDefaultTooltip();
     }
 
-    public static ItemStack genericIconRaw(Item item, String path, String base) {
+    public static ItemStackTemplate genericIconRaw(Item item, String path, String base) {
         var id = elementPath(path);
-        var stack = item.getDefaultInstance();
-        stack.set(DataComponents.ITEM_MODEL, bridgeModel(id));
-        SIMPLE_MODEL.add(new Tuple<>(id, base));
+        var stack = new ItemStackTemplate(item, DataComponentPatch.builder()
+                .set(DataComponents.ITEM_MODEL, bridgeModel(id))
+                .build());
+        SIMPLE_MODEL.add(new Pair<>(id, base));
         return stack;
     }
 
@@ -150,12 +154,12 @@ public class UiResourceCreator {
         return new TextBuilders(Component.literal(builder.toString()).setStyle(STYLE));
     }
 
-    public static Tuple<Component, Component> polydexBackground(String path) {
+    public static Pair<Component, Component> polydexBackground(String path) {
         var c = (character++);
         var d = (character++);
-        TEXTURES_POLYDEX.put(new Tuple<>(c, d), id("sgui/polydex/" + path));
+        TEXTURES_POLYDEX.put(new Pair<>(c, d), id("sgui/polydex/" + path));
 
-        return new Tuple<>(
+        return new Pair<>(
                 Component.literal(Character.toString(c)).setStyle(STYLE),
                 Component.literal(Character.toString(d)).setStyle(STYLE)
         );
@@ -207,8 +211,8 @@ public class UiResourceCreator {
 
     public static void generateAssets(BiConsumer<String, byte[]> assetWriter) {
         for (var texture : SIMPLE_MODEL) {
-            assetWriter.accept("assets/" + texture.getA().getNamespace() + "/models/" + texture.getA().getPath() + ".json",
-                    ITEM_TEMPLATE.replace("|ID|", texture.getA().toString()).replace("|BASE|", texture.getB()).getBytes(StandardCharsets.UTF_8));
+            assetWriter.accept("assets/" + texture.getFirst().getNamespace() + "/models/" + texture.getFirst().getPath() + ".json",
+                    ITEM_TEMPLATE.replace("|ID|", texture.getFirst().toString()).replace("|BASE|", texture.getSecond()).getBytes(StandardCharsets.UTF_8));
         }
 
         generateProgress(assetWriter, VERTICAL_PROGRESS, false);
@@ -239,15 +243,15 @@ public class UiResourceCreator {
             providers.add(bitmap);
         });
 
-        TEXTURES_POLYDEX.entrySet().stream().sorted(Comparator.comparing(x -> x.getKey().getA())).forEach((entry) -> {
+        TEXTURES_POLYDEX.entrySet().stream().sorted(Comparator.comparing(x -> x.getKey().getFirst())).forEach((entry) -> {
             var bitmap = new JsonObject();
             bitmap.addProperty("type", "bitmap");
             bitmap.addProperty("file", entry.getValue().toString() + ".png");
             bitmap.addProperty("ascent", -4);
             bitmap.addProperty("height", 128);
             var chars = new JsonArray();
-            chars.add(Character.toString(entry.getKey().getA()));
-            chars.add(Character.toString(entry.getKey().getB()));
+            chars.add(Character.toString(entry.getKey().getFirst()));
+            chars.add(Character.toString(entry.getKey().getSecond()));
             bitmap.add("chars", chars);
             providers.add(bitmap);
         });

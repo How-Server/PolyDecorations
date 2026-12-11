@@ -21,18 +21,21 @@ import eu.pb4.polymer.resourcepack.extras.api.format.item.tint.CustomModelDataTi
 import eu.pb4.polymer.resourcepack.extras.api.format.model.ModelAsset;
 import eu.pb4.polymer.resourcepack.extras.api.format.model.ModelElement;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
+import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.CachedOutput;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.state.properties.WoodType;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -127,7 +130,7 @@ public class CustomAssetProvider implements DataProvider {
 
     private final PackOutput output;
 
-    public CustomAssetProvider(FabricDataOutput output) {
+    public CustomAssetProvider(FabricPackOutput output) {
         this.output = output;
     }
 
@@ -281,13 +284,13 @@ public class CustomAssetProvider implements DataProvider {
         var jar = PolymerCommonUtils.getClientJarRoot();
         var b = new ByteArrayOutputStream();
 
-        blockAtlas.palettedPermutations(id("palette/wood/oak"), c -> {
+        blockAtlas.palettedPermutations(id("wood/oak"), c -> {
             c.texture(id("block/sign_post"));
             c.texture(id("block/mailbox_front"));
             for (var type : types) {
                 if (type == WoodType.BAMBOO) continue;
 
-                c.permutation(type.name().replace(':', '/'), id("palette/wood/" + type.name().replace(':', '/')));
+                c.permutation(type.name().replace(':', '/'), id("wood/" + type.name().replace(':', '/')));
             }
         });
 
@@ -317,7 +320,7 @@ public class CustomAssetProvider implements DataProvider {
                         palette.setRGB(i, 0, input.getRGB(pos[0], pos[1]));
                     }
                     ImageIO.write(palette, "png", b);
-                    assetWriter.accept("assets/polydecorations/textures/palette/wood/" + wood.name().replace(':', '/') + ".png", b.toByteArray());
+                    assetWriter.accept("assets/polydecorations/textures/palettes/wood/" + wood.name().replace(':', '/') + ".png", b.toByteArray());
                     b.reset();
                 } catch (Throwable e) {
                     ModInit.LOGGER.warn("Failed to find planks texture for '" + wood.name() + "'", e);
@@ -478,6 +481,8 @@ public class CustomAssetProvider implements DataProvider {
         writeStatue("deepslate", "block/deepslate_top", writer);
         writeStatue("blackstone", "block/blackstone", writer);
         writeStatue("prismarine", "block/prismarine", writer);
+        writeStatue("dark_prismarine", "block/dark_prismarine", writer);
+        writeStatue("prismarine_bricks", "block/prismarine_bricks", writer);
         writeStatue("sandstone", "block/sandstone_top", writer);
         writeStatue("red_sandstone", "block/red_sandstone_top", writer);
         writeStatue("quartz", "block/quartz_block_bottom", writer);
@@ -489,11 +494,30 @@ public class CustomAssetProvider implements DataProvider {
         writeStatue("andesite", "block/andesite", writer);
         writeStatue("diorite", "block/diorite", writer);
         writeStatue("terracotta", "block/terracotta", writer);
+        writeStatue("polished_blackstone_bricks", "block/polished_blackstone_bricks", writer);
+        writeStatue("deepslate_bricks", "block/deepslate_bricks", writer);
+        writeStatue("sulfur_bricks", "block/sulfur_bricks", writer);
+        writeStatue("cinnabar_bricks", "block/cinnabar_bricks", writer);
+        writeStatue("cinnabar", "block/cinnabar", writer);
+        writeStatue("sulfur", "block/sulfur", writer);
+        writeStatue("mud_bricks", "block/mud_bricks", writer);
+        writeStatue("quartz_bricks", "block/quartz_bricks", writer);
+        writeStatue("bricks", "block/bricks", writer);
+        writeStatue("resin_bricks", "block/resin_bricks", writer);
+        writeStatue("nether_bricks", "block/nether_bricks", writer);
+        writeStatue("red_nether_bricks", "block/red_nether_bricks", writer);
+        writeStatue("end_stone_bricks", "block/end_stone_bricks", writer);
+        writeStatue("calcite", "block/calcite", writer);
+        writeStatue("polished_calcite_bricks", "block/polished_calcite_bricks", writer);
+        writeStatue("packed_ice", "block/packed_ice", writer);
+        writeStatue("packed_ice_bricks", "block/packed_ice_bricks", writer);
+        writeStatue("snow_bricks", "block/snow_bricks", writer);
 
         //var b = new StringBuilder();
 
         for (var color : DyeColor.values()) {
             writeStatue(color.getSerializedName() + "_terracotta", "block/" + color.getSerializedName() + "_terracotta", writer);
+            writeStatue(color.getSerializedName() + "_concrete", "block/" + color.getSerializedName() + "_concrete", writer);
             writeStatue(color.getSerializedName() + "_wool", "block/" + color.getSerializedName() + "_wool", writer);
 
             //b.append('"').append("item.polydecorations.").append(color.getName()).append("_terracotta_statue\": \"")
@@ -566,6 +590,11 @@ public class CustomAssetProvider implements DataProvider {
     }
 
     private void createBedPalette(BiConsumer<String, byte[]> assetWriter) throws Exception {
+        // Todo: Broken due to 26.2 changes
+        if (true) {
+            return;
+        }
+
         var jar = PolymerCommonUtils.getClientJarRoot();
         var b = new ByteArrayOutputStream();
 
@@ -630,10 +659,10 @@ public class CustomAssetProvider implements DataProvider {
         for (int i = 0; i < 5; i++) {
             chimes[i] = ModelAsset.builder();
             chimesElement[i] = new ArrayList<>();
-            decoded.textures().forEach(chimes[i]::texture);
+            chimes[i].texture(decoded.textures());
         }
 
-        decoded.textures().forEach(base::texture);
+        base.texture(decoded.textures());
 
         var el = decoded.elements().orElseThrow();
 
@@ -647,12 +676,12 @@ public class CustomAssetProvider implements DataProvider {
             }
             base.element(el.get(e));
         }
-        var chimeOffset = new ArrayList<Vec3>();
+        var chimeOffset = new ArrayList<Vector3fc>();
 
         for (int i = 0; i < 5; i++) {
             chimeOffset.add(chimesElement[i].getFirst().rotation().orElseThrow().origin());
             for (var e : chimesElement[i]) {
-                var offset = e.rotation().orElseThrow().origin().reverse().add(8, 8, 8);
+                var offset = e.rotation().orElseThrow().origin().negate(new Vector3f()).add(8, 8, 8);
                 var map = new EnumMap<Direction, ModelElement.Face>(Direction.class);
 
                 for (var face : e.faces().entrySet()) {
@@ -661,7 +690,7 @@ public class CustomAssetProvider implements DataProvider {
                             : face.getValue());
                 }
 
-                chimes[i].element(new ModelElement(e.from().add(offset), e.to().add(offset), map));
+                chimes[i].element(new ModelElement(e.from().add(offset.x, offset.y, offset.z), e.to().add(offset.x, offset.y, offset.z), map));
             }
             writer.accept(AssetPaths.blockModel(id("wind_chime/chime_" + i)), chimes[i].build().toBytes());
 
@@ -673,7 +702,7 @@ public class CustomAssetProvider implements DataProvider {
 
         }
 
-        writer.accept("wind_chime_offsets.json", Vec3.CODEC.listOf().encodeStart(JsonOps.INSTANCE, chimeOffset).getOrThrow().toString().getBytes(StandardCharsets.UTF_8));
+        writer.accept("wind_chime_offsets.json", ExtraCodecs.VECTOR3F.listOf().encodeStart(JsonOps.INSTANCE, chimeOffset).getOrThrow().toString().getBytes(StandardCharsets.UTF_8));
 
         writer.accept(AssetPaths.blockModel(id("wind_chime/base")), base.build().toBytes());
 

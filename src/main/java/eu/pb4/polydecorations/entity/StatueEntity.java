@@ -1,5 +1,6 @@
 package eu.pb4.polydecorations.entity;
 
+import eu.pb4.factorytools.api.util.LazyItemStack;
 import eu.pb4.factorytools.api.virtualentity.ItemDisplayElementUtil;
 import eu.pb4.polydecorations.item.DecorationsItems;
 import eu.pb4.polydecorations.item.StatueItem;
@@ -8,19 +9,19 @@ import eu.pb4.polymer.core.api.entity.PolymerEntity;
 import eu.pb4.polymer.virtualentity.api.ElementHolder;
 import eu.pb4.polymer.virtualentity.api.VirtualEntityUtils;
 import eu.pb4.polymer.virtualentity.api.attachment.EntityAttachment;
+import eu.pb4.polymer.virtualentity.api.data.EntityData;
 import eu.pb4.polymer.virtualentity.api.elements.ItemDisplayElement;
-import eu.pb4.polymer.virtualentity.api.tracker.EntityTrackedData;
+import net.fabricmc.fabric.api.networking.v1.context.PacketContext;
+import net.minecraft.core.Holder;
 import net.minecraft.core.Rotations;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -32,15 +33,17 @@ import net.minecraft.util.Util;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -49,7 +52,6 @@ import org.apache.commons.lang3.mutable.MutableObject;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import xyz.nucleoid.packettweaker.PacketContext;
 
 import java.util.*;
 import java.util.function.Consumer;
@@ -107,7 +109,7 @@ public class StatueEntity extends ArmorStand implements PolymerEntity {
     @Override
     protected void showBreakingParticles() {
         if (this.level() instanceof ServerLevel) {
-            ((ServerLevel)this.level()).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, this.item.getType().block().defaultBlockState()), this.getX(), this.getY(0.6666666666666666), this.getZ(), 10, (double)(this.getBbWidth() / 4.0F), (double)(this.getBbHeight() / 4.0F), (double)(this.getBbWidth() / 4.0F), 0.05);
+            ((ServerLevel) this.level()).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, this.item.getType().block().defaultBlockState()), this.getX(), this.getY(0.6666666666666666), this.getZ(), 10, this.getBbWidth() / 4.0F, this.getBbHeight() / 4.0F, this.getBbWidth() / 4.0F, 0.05);
         }
     }
 
@@ -151,12 +153,12 @@ public class StatueEntity extends ArmorStand implements PolymerEntity {
     public boolean hurtServer(ServerLevel world, DamageSource source, float amount) {
         if (!this.isRemoved()) {
             if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
-                this.kill(world);
+                this.kill(world, source);
                 return false;
             } else if (!this.isInvulnerableTo(world, source) && !this.isInvisible() && !this.isMarker()) {
                 if (source.is(DamageTypeTags.IS_EXPLOSION)) {
                     this.brokenByAnything(world, source);
-                    this.kill(world);
+                    this.kill(world, source);
                     return false;
                 } else if (source.is(DamageTypeTags.IGNITES_ARMOR_STANDS) && !this.item.getType().fireproof()) {
                     if (this.isOnFire()) {
@@ -176,8 +178,7 @@ public class StatueEntity extends ArmorStand implements PolymerEntity {
                         return false;
                     } else {
                         Entity var6 = source.getEntity();
-                        if (var6 instanceof Player) {
-                            Player playerEntity = (Player)var6;
+                        if (var6 instanceof Player playerEntity) {
                             if (!playerEntity.getAbilities().mayBuild) {
                                 return false;
                             }
@@ -186,18 +187,18 @@ public class StatueEntity extends ArmorStand implements PolymerEntity {
                         if (source.isCreativePlayer()) {
                             this.playBrokenSound();
                             this.showBreakingParticles();
-                            this.kill(world);
+                            this.kill(world, source);
                             return true;
                         } else {
                             long l = this.level().getGameTime();
                             if (l - this.lastHit > 5L && !bl2) {
-                                this.level().broadcastEntityEvent(this, (byte)32);
+                                this.level().broadcastEntityEvent(this, (byte) 32);
                                 this.gameEvent(GameEvent.ENTITY_DAMAGE, source.getEntity());
                                 this.lastHit = l;
                             } else {
                                 this.brokenByPlayer(world, source);
                                 this.showBreakingParticles();
-                                this.kill(world);
+                                this.kill(world, source);
                             }
 
                             return true;
@@ -219,7 +220,7 @@ public class StatueEntity extends ArmorStand implements PolymerEntity {
 
     @Override
     public EntityType<?> getPolymerEntityType(PacketContext context) {
-        return EntityType.ARMOR_STAND;
+        return EntityTypes.ARMOR_STAND;
     }
 
     @Override
@@ -227,35 +228,41 @@ public class StatueEntity extends ArmorStand implements PolymerEntity {
         var sendFlags = initial;
         for (var i = 0; i < data.size(); i++) {
             var x = data.get(i);
-            if (x.id() == EntityTrackedData.FLAGS.id()) {
-                data.set(i, SynchedEntityData.DataValue.create(EntityTrackedData.FLAGS, (byte) (((byte) x.value()) | (1 << EntityTrackedData.INVISIBLE_FLAG_INDEX))));
+            if (x.id() == EntityData.FLAGS.id()) {
+                data.set(i, SynchedEntityData.DataValue.create(EntityData.FLAGS, (byte) (((byte) x.value()) | (1 << EntityData.INVISIBLE_FLAG_INDEX))));
                 sendFlags = false;
             }
         }
 
         if (initial && sendFlags) {
-            data.add(SynchedEntityData.DataValue.create(EntityTrackedData.FLAGS, (byte) (((byte) this.entityData.get(DATA_SHARED_FLAGS_ID)) | (1 << EntityTrackedData.INVISIBLE_FLAG_INDEX))));
+            data.add(SynchedEntityData.DataValue.create(EntityData.FLAGS, (byte) (this.entityData.get(DATA_SHARED_FLAGS_ID) | (1 << EntityData.INVISIBLE_FLAG_INDEX))));
         }
     }
 
     @Override
     protected void playBrokenSound() {
-        this.level().playSound((Player)null, this.getX(), this.getY(), this.getZ(), this.item.getType().soundGroup().getBreakSound(), this.getSoundSource(), 1.0F, 1.0F);
+        this.item.getType().soundGroup(this.level()).breakSound()
+                .ifPresent(x -> this.level().playSound(null, this.getX(), this.getY(), this.getZ(), x, this.getSoundSource(), 1.0F, 1.0F));
     }
 
     @Override
     public Fallsounds getFallSounds() {
-        return new Fallsounds(this.item.getType().soundGroup().getStepSound(), this.item.getType().soundGroup().getFallSound());
+        var base = super.getFallSounds();
+
+        return new Fallsounds(
+                this.item.getType().soundGroup(this.level()).stepSound().map(Holder::value).orElse(base.small()),
+                this.item.getType().soundGroup(this.level()).fallSound().map(Holder::value).orElse(base.small())
+        );
     }
 
     @Nullable
     protected SoundEvent getHurtSound(DamageSource source) {
-        return this.item.getType().soundGroup().getHitSound();
+        return this.item.getType().soundGroup(this.level()).hitSound().map(Holder::value).orElse(super.getHurtSound(source));
     }
 
     @Nullable
     protected SoundEvent getDeathSound() {
-        return this.item.getType().soundGroup().getBreakSound();
+        return this.item.getType().soundGroup(this.level()).breakSound().map(Holder::value).orElse(super.getDeathSound());
     }
 
     @Override
@@ -309,31 +316,60 @@ public class StatueEntity extends ArmorStand implements PolymerEntity {
         }
     }
 
-    public record Type(String type, ItemStack head, ItemStack body, ItemStack leftArm, ItemStack rightArm, ItemStack leftLeg, ItemStack rightLeg, Block block, boolean fireproof) {
+    public record Type(String type, LazyItemStack head, LazyItemStack body, LazyItemStack leftArm,
+                       LazyItemStack rightArm, LazyItemStack leftLeg, LazyItemStack rightLeg, Block block,
+                       boolean fireproof) {
         public static final List<Type> NON_WOOD = new ArrayList<>();
         public static final Type STONE = nonWood("stone", Blocks.STONE);
+        public static final Type STONE_BRICKS = nonWood("stone_bricks", Blocks.STONE_BRICKS);
         public static final Type DEEPSLATE = nonWood("deepslate", Blocks.DEEPSLATE);
+        public static final Type DEEPSLATE_BRICKS = nonWood("deepslate_bricks", Blocks.DEEPSLATE_BRICKS);
         public static final Type BLACKSTONE = nonWood("blackstone", Blocks.BLACKSTONE);
+        public static final Type POLISHED_BLACKSTONE_BRICKS = nonWood("polished_blackstone_bricks", Blocks.POLISHED_BLACKSTONE_BRICKS);
+        public static final Type SULFUR = nonWood("sulfur", Blocks.SULFUR);
+        public static final Type SULFUR_BRICKS = nonWood("sulfur_bricks", Blocks.SULFUR_BRICKS);
+        public static final Type CINNABAR = nonWood("cinnabar", Blocks.CINNABAR);
+        public static final Type CINNABAR_BRICKS = nonWood("cinnabar_bricks", Blocks.CINNABAR_BRICKS);
+        public static final Type PACKED_MUD = nonWood("packed_mud", Blocks.PACKED_MUD);
+        public static final Type MUD_BRICKS = nonWood("mud_bricks", Blocks.MUD_BRICKS);
         public static final Type PRISMARINE = nonWood("prismarine", Blocks.PRISMARINE);
+        public static final Type PRISMARINE_BRICKS = nonWood("prismarine_bricks", Blocks.PRISMARINE_BRICKS);
+        public static final Type DARK_PRISMARINE_BRICKS = nonWood("dark_prismarine", Blocks.DARK_PRISMARINE);
         public static final Type SANDSTONE = nonWood("sandstone", Blocks.SANDSTONE);
         public static final Type RED_SANDSTONE = nonWood("red_sandstone", Blocks.RED_SANDSTONE);
         public static final Type QUARTZ = nonWood("quartz", Blocks.QUARTZ_BLOCK);
+        public static final Type QUARTZ_BRICKS = nonWood("quartz_bricks", Blocks.QUARTZ_BRICKS);
         public static final Type ANDESITE = nonWood("andesite", Blocks.ANDESITE);
         public static final Type DIORITE = nonWood("diorite", Blocks.DIORITE);
         public static final Type GRANITE = nonWood("granite", Blocks.GRANITE);
         public static final Type TUFF = nonWood("tuff", Blocks.TUFF);
-        public static final Type PACKED_MUD = nonWood("packed_mud", Blocks.PACKED_MUD);
-        public static final Type STONE_BRICKS = nonWood("stone_bricks", Blocks.STONE_BRICKS);
         public static final Type TUFF_BRICKS = nonWood("tuff_bricks", Blocks.TUFF_BRICKS);
+        public static final Type CALCITE = nonWood("calcite", Blocks.CALCITE);
+        public static final Type POLISHED_CALCITE_BRICKS = nonWood("polished_calcite_bricks", Blocks.POLISHED_CALCITE_BRICKS);
+        public static final Type PACKED_ICE = nonWood("packed_ice", Blocks.PACKED_ICE);
+        public static final Type PACKED_ICE_BRICKS = nonWood("packed_ice_bricks", Blocks.PACKED_ICE_BRICKS);
+        public static final Type SNOW_BRICKS = nonWood("snow_bricks", Blocks.SNOW_BRICKS);
+
+        public static final Type BRICKS = nonWood("bricks", Blocks.BRICKS);
+        public static final Type RESIN_BRICKS = nonWood("resin_bricks", Blocks.RESIN_BRICKS);
+        public static final Type NETHER_BRICKS = nonWood("nether_bricks", Blocks.NETHER_BRICKS);
+        public static final Type RED_NETHER_BRICKS = nonWood("red_nether_bricks", Blocks.RED_NETHER_BRICKS);
+        public static final Type END_STONE_BRICKS = nonWood("end_stone_bricks", Blocks.END_STONE_BRICKS);
+
         public static final Type TERRACOTTA = nonWood("terracotta", Blocks.TERRACOTTA);
         public static final Map<DyeColor, Type> COLORED_TERRACOTTA = Util.make(new HashMap<>(), (x) -> {
             for (var color : DecorationsUtil.COLORS_CREATIVE) {
-                x.put(color, nonWood(color.getSerializedName() + "_terracotta", BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace(color.getSerializedName() + "_terracotta"))));
+                x.put(color, nonWood(color.getSerializedName() + "_terracotta", Blocks.DYED_TERRACOTTA.pick(color)));
+            }
+        });
+        public static final Map<DyeColor, Type> COLORED_CONCRETE = Util.make(new HashMap<>(), (x) -> {
+            for (var color : DecorationsUtil.COLORS_CREATIVE) {
+                x.put(color, nonWood(color.getSerializedName() + "_concrete", Blocks.CONCRETE.pick(color)));
             }
         });
         public static final Map<DyeColor, Type> COLORED_WOOL = Util.make(new HashMap<>(), (x) -> {
             for (var color : DecorationsUtil.COLORS_CREATIVE) {
-                x.put(color, burnableNonWood(color.getSerializedName() + "_wool", BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace(color.getSerializedName() + "_wool"))));
+                x.put(color, burnableNonWood(color.getSerializedName() + "_wool", Blocks.WOOL.pick(color)));
             }
         });
 
@@ -354,22 +390,22 @@ public class StatueEntity extends ArmorStand implements PolymerEntity {
                     requestModel(type, "right_arm"), requestModel(type, "left_leg"), requestModel(type, "right_leg"), block, fireproof);
         }
 
-        private static ItemStack requestModel(String type, String head) {
-            return ItemDisplayElementUtil.getSolidModel(id("block/statue/" + type + "/" + head));
+        private static LazyItemStack requestModel(String type, String head) {
+            return ItemDisplayElementUtil.getModel(id("block/statue/" + type + "/" + head));
         }
 
-        public SoundType soundGroup() {
-            return block.defaultBlockState().getSoundType();
+        public BlockSoundSet soundGroup(LevelReader level) {
+            return block.defaultBlockState().getSounds(level);
         }
     }
 
     public static final class Model extends ElementHolder {
         public final Bone head = Bone.from(new Vector3f(0, (24 / 16f), 0), StatueEntity.DEFAULT_HEAD_POSE);
         public final Bone body = Bone.from(new Vector3f(0, (24 / 16f), 0), StatueEntity.DEFAULT_BODY_POSE);
-        public final Bone leftArm = Bone.from(new Vector3f(5/16f, (22 / 16f), 0), StatueEntity.DEFAULT_LEFT_ARM_POSE);
-        public final Bone rightArm = Bone.from(new Vector3f(-5/16f, (22 / 16f), 0), StatueEntity.DEFAULT_RIGHT_ARM_POSE);
-        public final Bone leftLeg = Bone.from(new Vector3f(2/16f, (12 / 16f), 0), StatueEntity.DEFAULT_LEFT_LEG_POSE);
-        public final Bone rightLeg = Bone.from(new Vector3f(-2/16f, (12 / 16f), 0), StatueEntity.DEFAULT_RIGHT_LEG_POSE);
+        public final Bone leftArm = Bone.from(new Vector3f(5 / 16f, (22 / 16f), 0), StatueEntity.DEFAULT_LEFT_ARM_POSE);
+        public final Bone rightArm = Bone.from(new Vector3f(-5 / 16f, (22 / 16f), 0), StatueEntity.DEFAULT_RIGHT_ARM_POSE);
+        public final Bone leftLeg = Bone.from(new Vector3f(2 / 16f, (12 / 16f), 0), StatueEntity.DEFAULT_LEFT_LEG_POSE);
+        public final Bone rightLeg = Bone.from(new Vector3f(-2 / 16f, (12 / 16f), 0), StatueEntity.DEFAULT_RIGHT_LEG_POSE);
         private final StatueEntity entity;
         private boolean small = false;
         private float baseScale = 1f;
@@ -425,12 +461,12 @@ public class StatueEntity extends ArmorStand implements PolymerEntity {
         }
 
         public void setType(Type type) {
-            this.head.display.setItem(type.head);
-            this.body.display.setItem(type.body);
-            this.leftArm.display.setItem(type.leftArm);
-            this.rightArm.display.setItem(type.rightArm);
-            this.leftLeg.display.setItem(type.leftLeg);
-            this.rightLeg.display.setItem(type.rightLeg);
+            this.head.display.setItem(type.head.get());
+            this.body.display.setItem(type.body.get());
+            this.leftArm.display.setItem(type.leftArm.get());
+            this.rightArm.display.setItem(type.rightArm.get());
+            this.leftLeg.display.setItem(type.leftLeg.get());
+            this.rightLeg.display.setItem(type.rightLeg.get());
         }
 
         @Override
@@ -440,7 +476,8 @@ public class StatueEntity extends ArmorStand implements PolymerEntity {
         }
 
         @Override
-        protected void notifyElementsOfPositionUpdate(Vec3 newPos, Vec3 delta) {}
+        protected void notifyElementsOfPositionUpdate(Vec3 newPos, Vec3 delta) {
+        }
 
         public void setGlowing(boolean glowing) {
             this.head.display.setGlowing(glowing);
@@ -455,13 +492,13 @@ public class StatueEntity extends ArmorStand implements PolymerEntity {
             public static Bone from(Vector3f offset, Rotations angle) {
                 var d = new ItemDisplayElement();
                 d.setItemDisplayContext(ItemDisplayContext.GUI);
-                d.setOffset(new Vec3(0, EntityType.ARMOR_STAND.getHeight(), 0));
+                d.setOffset(new Vec3(0, EntityTypes.ARMOR_STAND.getHeight(), 0));
                 d.setInvisible(true);
                 d.setSendPositionUpdates(false);
                 d.setTeleportDuration(2);
-                d.setTranslation(offset.sub(0, EntityType.ARMOR_STAND.getHeight(), 0));
+                d.setTranslation(offset.sub(0, EntityTypes.ARMOR_STAND.getHeight(), 0));
                 d.setLeftRotation(new Quaternionf().rotationZYX(-angle.z() * Mth.DEG_TO_RAD,
-                        -angle.y()  * Mth.DEG_TO_RAD, angle.x() * Mth.DEG_TO_RAD));
+                        -angle.y() * Mth.DEG_TO_RAD, angle.x() * Mth.DEG_TO_RAD));
                 return new Bone(d, offset, new MutableObject<>(angle));
             }
 
@@ -471,10 +508,11 @@ public class StatueEntity extends ArmorStand implements PolymerEntity {
                 }
                 this.angle.setValue(angle);
                 display.setLeftRotation(new Quaternionf().rotationZYX(-angle.z() * Mth.DEG_TO_RAD,
-                        -angle.y()  * Mth.DEG_TO_RAD, angle.x() * Mth.DEG_TO_RAD));
+                        -angle.y() * Mth.DEG_TO_RAD, angle.x() * Mth.DEG_TO_RAD));
                 display.tick();
                 return true;
             }
+
             public void setScale(float position, float element) {
                 this.display.setScale(new Vector3f(element));
                 this.display.setTranslation(new Vector3f(this.offset).mul(position));

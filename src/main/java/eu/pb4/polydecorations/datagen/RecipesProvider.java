@@ -10,14 +10,15 @@ import eu.pb4.polydecorations.recipe.CloneCanvasCraftingRecipe;
 import eu.pb4.polydecorations.recipe.ColorWindChimeRecipe;
 import eu.pb4.polydecorations.recipe.ComponentApplyCraftingRecipe;
 import eu.pb4.polydecorations.util.WoodUtil;
-import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
+import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricRecipeProvider;
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalItemTags;
+import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementRequirements;
 import net.minecraft.advancements.AdvancementRewards;
-import net.minecraft.advancements.Criterion;
-import net.minecraft.advancements.criterion.InventoryChangeTrigger;
-import net.minecraft.advancements.criterion.RecipeUnlockedTrigger;
+import net.minecraft.advancements.triggers.Criterion;
+import net.minecraft.advancements.triggers.InventoryChangeTrigger;
+import net.minecraft.advancements.triggers.RecipeUnlockedTrigger;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -26,12 +27,14 @@ import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
 import net.minecraft.data.recipes.ShapelessRecipeBuilder;
+import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Unit;
 import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.level.block.state.properties.WoodType;
@@ -45,21 +48,21 @@ import static eu.pb4.polydecorations.util.DecorationsUtil.getValues;
 public class RecipesProvider extends FabricRecipeProvider {
 
 
-    public RecipesProvider(FabricDataOutput output, CompletableFuture<HolderLookup.Provider> registriesFuture) {
+    public RecipesProvider(FabricPackOutput output, CompletableFuture<HolderLookup.Provider> registriesFuture) {
         super(output, registriesFuture);
     }
 
     @Override
-    protected RecipeProvider createRecipeProvider(HolderLookup.Provider registryLookup, RecipeOutput exporter) {
-        return new RecipeProvider(registryLookup, exporter) {
+    protected RecipeProvider createRecipeProvider(HolderLookup.Provider registryLookup, BootstrapContext<Recipe<?>> recipes, BootstrapContext<Advancement> advancements) {
+        return new RecipeProvider(recipes, advancements) {
             @Override
             public void buildRecipes() {
                 var itemWrap = registryLookup.lookupOrThrow(Registries.ITEM);
 
                 //noinspection unchecked
-                var dyes = (List<DyeItem>) (Object) List.of(Items.BLACK_DYE, Items.BLUE_DYE, Items.BROWN_DYE, Items.CYAN_DYE, Items.GRAY_DYE, Items.GREEN_DYE, Items.LIGHT_BLUE_DYE, Items.LIGHT_GRAY_DYE, Items.LIME_DYE, Items.MAGENTA_DYE, Items.ORANGE_DYE, Items.PINK_DYE, Items.PURPLE_DYE, Items.RED_DYE, Items.WHITE_DYE, Items.YELLOW_DYE);
+                var dyes = (List<DyeItem>) (Object) List.of(Items.DYE.black(), Items.DYE.blue(), Items.DYE.brown(), Items.DYE.cyan(), Items.DYE.gray(), Items.DYE.green(), Items.DYE.lightBlue(), Items.DYE.lightGray(), Items.DYE.lime(), Items.DYE.magenta(), Items.DYE.orange(), Items.DYE.pink(), Items.DYE.purple(), Items.DYE.red(), Items.DYE.white(), Items.DYE.yellow());
 
-                woodRecipeProvider(WoodUtil.VANILLA, registryLookup, exporter).buildRecipes();
+                woodRecipeProvider(WoodUtil.VANILLA, recipes, advancements).buildRecipes();
 
                 DecorationsItems.SLEEPING_BAG.forEach(((color, item) -> {
                     var wool = BuiltInRegistries.ITEM.getValue(Identifier.parse(color.getSerializedName() + "_wool"));
@@ -68,7 +71,9 @@ public class RecipesProvider extends FabricRecipeProvider {
                     }
                     shaped(RecipeCategory.DECORATIONS, item)
                             .group("polydecorations:sleeping_bag")
-                            .pattern("sss")
+                            .pattern(" s ")
+                            .pattern(" s ")
+                            .pattern(" s ")
                             .define('s', wool)
                             .unlockedBy("planks", InventoryChangeTrigger.TriggerInstance.hasItems(wool))
                             .save(output);
@@ -236,40 +241,43 @@ public class RecipesProvider extends FabricRecipeProvider {
                         .save(output);
 
                 output.accept(key("wind_chime_coloring"), new ColorWindChimeRecipe(CraftingBookCategory.BUILDING), null);
-
+                
+                var info = new Recipe.CommonInfo(true);
+                var craftingInfo = new CraftingRecipe.CraftingBookInfo(CraftingBookCategory.MISC, "");
+                
                 {
-
-                    acceptWithUnlock(output, key("canvas_waxing"), new CanvasTransformRecipe("", "wax", CraftingBookCategory.MISC,
-                                    new ItemStack(DecorationsItems.CANVAS), Ingredient.of(DecorationsItems.CANVAS), List.of(Ingredient.of(Items.HONEYCOMB))),
+                    
+                    acceptWithUnlock(output, key("canvas_waxing"), new CanvasTransformRecipe(info, craftingInfo, "wax",
+                                    new ItemStackTemplate(DecorationsItems.CANVAS), Ingredient.of(DecorationsItems.CANVAS), List.of(Ingredient.of(Items.HONEYCOMB))),
                             InventoryChangeTrigger.TriggerInstance.hasItems(DecorationsItems.CANVAS));
 
-                    acceptWithUnlock(output, key("canvas_glowing"), new CanvasTransformRecipe("", "glow", CraftingBookCategory.MISC,
-                                    new ItemStack(DecorationsItems.CANVAS), Ingredient.of(DecorationsItems.CANVAS), List.of(Ingredient.of(Items.GLOW_INK_SAC))),
+                    acceptWithUnlock(output, key("canvas_glowing"), new CanvasTransformRecipe(info, craftingInfo, "glow",
+                                    new ItemStackTemplate(DecorationsItems.CANVAS), Ingredient.of(DecorationsItems.CANVAS), List.of(Ingredient.of(Items.GLOW_INK_SAC))),
                             InventoryChangeTrigger.TriggerInstance.hasItems(DecorationsItems.CANVAS));
 
-                    acceptWithUnlock(output, key("canvas_unglowing"), new CanvasTransformRecipe("", "unglow", CraftingBookCategory.MISC,
-                                    new ItemStack(DecorationsItems.CANVAS), Ingredient.of(DecorationsItems.CANVAS), List.of(Ingredient.of(Items.INK_SAC))),
+                    acceptWithUnlock(output, key("canvas_unglowing"), new CanvasTransformRecipe(info, craftingInfo, "unglow",
+                                    new ItemStackTemplate(DecorationsItems.CANVAS), Ingredient.of(DecorationsItems.CANVAS), List.of(Ingredient.of(Items.INK_SAC))),
                             InventoryChangeTrigger.TriggerInstance.hasItems(DecorationsItems.CANVAS));
 
-                    acceptWithUnlock(output, key("canvas_cut"), new CanvasTransformRecipe("", "cut", CraftingBookCategory.MISC,
-                                    new ItemStack(DecorationsItems.CANVAS), Ingredient.of(DecorationsItems.CANVAS), List.of(Ingredient.of(Items.SHEARS))),
+                    acceptWithUnlock(output, key("canvas_cut"), new CanvasTransformRecipe(info, craftingInfo, "cut",
+                                    new ItemStackTemplate(DecorationsItems.CANVAS), Ingredient.of(DecorationsItems.CANVAS), List.of(Ingredient.of(Items.SHEARS))),
                             InventoryChangeTrigger.TriggerInstance.hasItems(DecorationsItems.CANVAS));
 
-                    acceptWithUnlock(output, key("canvas_uncut"), new CanvasTransformRecipe("", "uncut", CraftingBookCategory.MISC,
-                                    new ItemStack(DecorationsItems.CANVAS), Ingredient.of(DecorationsItems.CANVAS), List.of(Ingredient.of(Items.PAPER))),
+                    acceptWithUnlock(output, key("canvas_uncut"), new CanvasTransformRecipe(info, craftingInfo, "uncut",
+                                    new ItemStackTemplate(DecorationsItems.CANVAS), Ingredient.of(DecorationsItems.CANVAS), List.of(Ingredient.of(Items.PAPER))),
                             InventoryChangeTrigger.TriggerInstance.hasItems(DecorationsItems.CANVAS));
 
-                    acceptWithUnlock(output, key("canvas_dye"), new CanvasTransformRecipe("", "dye", CraftingBookCategory.MISC,
-                                    new ItemStack(DecorationsItems.CANVAS), Ingredient.of(DecorationsItems.CANVAS), List.of(Ingredient.of(itemWrap.getOrThrow(ConventionalItemTags.DYES)))),
+                    acceptWithUnlock(output, key("canvas_dye"), new CanvasTransformRecipe(info, craftingInfo, "dye",
+                                    new ItemStackTemplate(DecorationsItems.CANVAS), Ingredient.of(DecorationsItems.CANVAS), List.of(Ingredient.of(itemWrap.getOrThrow(ConventionalItemTags.DYES)))),
                             InventoryChangeTrigger.TriggerInstance.hasItems(DecorationsItems.CANVAS));
-                    acceptWithUnlock(output, key("canvas_undye"), new CanvasTransformRecipe("", "dye", CraftingBookCategory.MISC,
-                                    new ItemStack(DecorationsItems.CANVAS), Ingredient.of(DecorationsItems.CANVAS), List.of(Ingredient.of(Items.WATER_BUCKET))),
+                    acceptWithUnlock(output, key("canvas_undye"), new CanvasTransformRecipe(info, craftingInfo, "dye",
+                                    new ItemStackTemplate(DecorationsItems.CANVAS), Ingredient.of(DecorationsItems.CANVAS), List.of(Ingredient.of(Items.WATER_BUCKET))),
                             InventoryChangeTrigger.TriggerInstance.hasItems(DecorationsItems.CANVAS));
-                    acceptWithUnlock(output, key("canvas_clone"), new CloneCanvasCraftingRecipe("", DecorationsItems.CANVAS),
+                    acceptWithUnlock(output, key("canvas_clone"), new CloneCanvasCraftingRecipe(info, craftingInfo, DecorationsItems.CANVAS),
                             InventoryChangeTrigger.TriggerInstance.hasItems(DecorationsItems.CANVAS));
                 }
 
-                acceptWithUnlock(output, key("tie_container"), new ComponentApplyCraftingRecipe("", CraftingBookCategory.MISC,
+                acceptWithUnlock(output, key("tie_container"), new ComponentApplyCraftingRecipe(info, craftingInfo,
                         this.tag(DecorationsItemTags.TIEABLE_CONTAINERS), List.of(Ingredient.of(Items.STRING)),
                         DataComponentPatch.builder().set(DecorationsDataComponents.TIED, Unit.INSTANCE).build()
                 ), InventoryChangeTrigger.TriggerInstance.hasItems(Items.STRING));
@@ -305,7 +313,7 @@ public class RecipesProvider extends FabricRecipeProvider {
             }
 
             private void acceptWithUnlock(RecipeOutput output, ResourceKey<Recipe<?>> resourceKey, CraftingRecipe wax, Criterion<?> criterion) {
-                var advancement = output.advancement().addCriterion("has_the_recipe", RecipeUnlockedTrigger.unlocked(resourceKey))
+                var advancement = output.advancement()
                         .rewards(AdvancementRewards.Builder.recipe(resourceKey))
                         .requirements(AdvancementRequirements.Strategy.OR)
                         .addCriterion("item", criterion);
@@ -314,8 +322,8 @@ public class RecipesProvider extends FabricRecipeProvider {
         };
     }
     
-    public static RecipeProvider woodRecipeProvider(List<WoodType> woodTypes, HolderLookup.Provider registryLookup, RecipeOutput exporter) {
-        return new RecipeProvider(registryLookup, exporter) {
+    public static RecipeProvider woodRecipeProvider(List<WoodType> woodTypes, BootstrapContext<Recipe<?>> recipes, BootstrapContext<Advancement> advancements) {
+        return new RecipeProvider(recipes, advancements) {
             @Override
             public void buildRecipes() {
                 getValues(DecorationsItems.WOODEN_STATUE, woodTypes, (type, item) -> {

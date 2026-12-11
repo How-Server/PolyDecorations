@@ -51,7 +51,7 @@ public class HammerItem extends SimplePolymerItem {
     }
 
     private boolean apply(Player player, Level world, BlockPos blockPos, Vec3 hitPos, boolean reverse) {
-        if (!CommonProtection.canBreakBlock(world, blockPos, player.getGameProfile(), player) || !player.mayBuild()) {
+        if (!CommonProtection.canBreakBlock(world, blockPos, player.nameAndId(), player) || !player.mayBuild()) {
             return false;
         }
 
@@ -85,10 +85,10 @@ public class HammerItem extends SimplePolymerItem {
         }
 
         if (player instanceof ServerPlayer serverPlayer) {
-            var group = Objects.requireNonNullElse(newState, state).getSoundType();
-            serverPlayer.connection.send(new ClientboundSoundPacket(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(group.getPlaceSound()),
+            var group = Objects.requireNonNullElse(newState, state).getSounds(world);
+            group.placeSound().ifPresent(p -> serverPlayer.connection.send(new ClientboundSoundPacket(p,
                         SoundSource.BLOCKS, blockPos.getX() + 0.5, blockPos.getY() + 0.5, blockPos.getZ() + 0.5,
-                        (group.getVolume() + 1.0F) / 2.0F, group.getPitch() * 0.8F, player.getRandom().nextLong()));
+                        (group.volume() + 1.0F) / 2.0F, group.pitch() * 0.8F, player.getRandom().nextLong())));
 
         }
         if (newState != null) {
@@ -175,7 +175,7 @@ public class HammerItem extends SimplePolymerItem {
             return cycleState(property).then((state, world, pos, hitResult, reverse) -> {
                 for (var dir : Direction.values()) {
                     var offPos = pos.relative(dir);
-                    state = state.updateShape(world, world, pos, dir, offPos, world.getBlockState(offPos), world.random);
+                    state = state.updateShape(world, world, pos, dir, offPos, world.getBlockState(offPos), world.getRandom());
                 }
                 return state;
             });

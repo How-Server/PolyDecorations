@@ -23,17 +23,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.level.block.BedBlock;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.FenceBlock;
-import net.minecraft.world.level.block.LanternBlock;
-import net.minecraft.world.level.block.SoundType;
-import net.minecraft.world.level.block.WallBlock;
-import net.minecraft.world.level.block.WeatheringCopper;
-import net.minecraft.world.level.block.WeatheringCopperBlocks;
-import net.minecraft.world.level.block.WeatheringLanternBlock;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.block.state.properties.WoodType;
@@ -57,7 +48,7 @@ public class DecorationsBlocks {
     public static final WallAttachedLanternBlock WALL_LANTERN = register("wall_lantern", (LanternBlock) Blocks.LANTERN, WallAttachedLanternBlock::new);
     public static final WallAttachedLanternBlock WALL_SOUL_LANTERN = register("wall_soul_lantern", (LanternBlock) Blocks.SOUL_LANTERN, WallAttachedLanternBlock::new);
 
-    public static WeatheringCopperBlocks WALL_COPPER_LANTERNS = registerRelativeCopper("copper_wall_lantern", Blocks.COPPER_LANTERN,
+    public static WeatheringCopperCollection<Block> WALL_COPPER_LANTERNS = registerRelativeCopper("copper_wall_lantern", Blocks.COPPER_LANTERN,
             (settings, block) -> new WallAttachedLanternBlock(settings, (LanternBlock) block),
             (level, settings, block) -> new WallAttachedOxidizableLanternBlock(settings, (WeatheringLanternBlock) block),
             (level, block) -> BlockBehaviour.Properties.ofFullCopy(block)
@@ -73,7 +64,7 @@ public class DecorationsBlocks {
             }))
     );
 
-    public static final BrazierBlock COPPER_BRAZIER = register("copper_brazier", Blocks.COPPER_LANTERN.unaffected(), (settings, ignored) -> new BrazierBlock(settings.noOcclusion().lightLevel(x -> {
+    public static final BrazierBlock COPPER_BRAZIER = register("copper_brazier", Blocks.COPPER_LANTERN.weathering().unaffected(), (settings, ignored) -> new BrazierBlock(settings.noOcclusion().lightLevel(x -> {
                 return x.getValue(BrazierBlock.LIT) ? Blocks.CAMPFIRE.defaultBlockState().getLightEmission() : 0;
             }))
     );
@@ -81,21 +72,21 @@ public class DecorationsBlocks {
     public static final PolymerCampfireBlock COPPER_CAMPFIRE = register("copper_campfire", Blocks.CAMPFIRE, (settings, block) -> new PolymerCampfireBlock(true, 1, settings));
 
     public static final GlobeBlock GLOBE = register("globe", BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS).noOcclusion(), GlobeBlock::new);
-    public static final RopeBlock ROPE = register("rope", BlockBehaviour.Properties.of().strength(1f).sound(SoundType.COBWEB).instabreak().noOcclusion(), RopeBlock::new);
+    public static final RopeBlock ROPE = register("rope", BlockBehaviour.Properties.of().strength(1f).sound(BlockSoundSets.COBWEB).instabreak().noOcclusion(), RopeBlock::new);
     public static final DisplayCaseBlock DISPLAY_CASE = register("display_case", BlockBehaviour.Properties.ofFullCopy(Blocks.GLASS).noOcclusion(), DisplayCaseBlock::new);
     public static final WindChimeBlock WIND_CHIME = register("wind_chime", BlockBehaviour.Properties.ofFullCopy(Blocks.GLASS).noOcclusion(), WindChimeBlock::new);
     public static final TrashCanBlock TRASHCAN = register("trashcan", settings -> new TrashCanBlock(settings
-            .mapColor(MapColor.METAL).strength(3.5F).sound(SoundType.LANTERN).noOcclusion()));
+            .mapColor(MapColor.METAL).strength(3.5F).sound(BlockSoundSets.LANTERN).noOcclusion()));
 
     public static final PickableItemContainerBlock BASKET = register("basket", settings -> new BasketBlock(settings
             .mapColor(MapColor.WOOD).strength(0.5F)
             .ignitedByLava()
-            .sound(SoundType.SCAFFOLDING).noOcclusion()));
+            .sound(BlockSoundSets.SCAFFOLDING).noOcclusion()));
 
     public static final PickableItemContainerBlock CARDBOARD_BOX = register("cardboard_box", settings -> new PickableItemContainerBlock(settings
             .mapColor(MapColor.WOOD).strength(0.4F)
             .ignitedByLava()
-            .sound(DecorationsSoundEvents.CARDBOARD).noOcclusion(), DecorationsSoundEvents.CARDBOARD_BOX_OPEN, DecorationsSoundEvents.CARDBOARD_BOX_CLOSE));
+            .sound(DecorationsBlockSoundSets.CARDBOARD).noOcclusion(), DecorationsSoundEvents.CARDBOARD_BOX_OPEN, DecorationsSoundEvents.CARDBOARD_BOX_CLOSE));
 
     public static final LargeFlowerPotBlock LARGE_FLOWER_POT = register("large_flower_pot", settings -> new LargeFlowerPotBlock(settings
             .mapColor(MapColor.COLOR_ORANGE).instrument(NoteBlockInstrument.BASEDRUM).strength(1.25F).noOcclusion()));
@@ -213,7 +204,7 @@ public class DecorationsBlocks {
         var bed = Identifier.parse(x.getSerializedName() + "_bed");
         var block = BuiltInRegistries.BLOCK.getValue(bed);
         if (block instanceof BedBlock) {
-            return new SleepingBagBlock(x, BlockBehaviour.Properties.ofFullCopy(block).pushReaction(PushReaction.BLOCK).setId(ResourceKey.create(Registries.BLOCK, id)));
+            return new SleepingBagBlock(x, BlockBehaviour.Properties.ofFullCopy(block).pushReaction(PushReaction.IMMOVEABLE).setId(ResourceKey.create(Registries.BLOCK, id)));
         }
 
         return null;
@@ -229,7 +220,8 @@ public class DecorationsBlocks {
       }
 
       for (var b : l) {
-          map.put(b, register(BuiltInRegistries.BLOCK.getKey(b).getPath() + "_sign_post", (s) -> new AttachedSignPostBlock(s, b, 8)));
+           map.put(b, register(BuiltInRegistries.BLOCK.getKey(b).getPath() + "_sign_post", b,
+                   (settings, block) -> new AttachedSignPostBlock(settings, block, 8)));
       }
       return map;
     });
@@ -330,36 +322,37 @@ public class DecorationsBlocks {
     }
 
 
-    public static <Waxed extends Block, Regular extends Block & WeatheringCopper> WeatheringCopperBlocks registerRelativeCopper(String baseId, WeatheringCopperBlocks source,
+    public static <Waxed extends Block, Regular extends Block & WeatheringCopper> WeatheringCopperCollection<Block> registerRelativeCopper(String baseId, WeatheringCopperCollection<Block> source,
                                                                                                                   BiFunction<BlockBehaviour.Properties, Block, Waxed> waxedBlockFactory,
                                                                                                                   TriFunction<WeatheringCopper.WeatherState, BlockBehaviour.Properties, Block, Regular> unwaxedBlockFactory,
                                                                                                                   BiFunction<WeatheringCopper.WeatherState, Block, BlockBehaviour.Properties> settingsFromOxidationLevel) {
 
-        Block unaffected = register(baseId, settingsFromOxidationLevel.apply(WeatheringCopper.WeatherState.UNAFFECTED, source.unaffected()), (settings) -> {
-            return unwaxedBlockFactory.apply(WeatheringCopper.WeatherState.UNAFFECTED, settings, source.unaffected());
+        Block unaffected = register(baseId, settingsFromOxidationLevel.apply(WeatheringCopper.WeatherState.UNAFFECTED, source.weathering().unaffected()), (settings) -> {
+            return unwaxedBlockFactory.apply(WeatheringCopper.WeatherState.UNAFFECTED, settings, source.weathering().unaffected());
         });
-        Block exposed = register("exposed_" + baseId, settingsFromOxidationLevel.apply(WeatheringCopper.WeatherState.EXPOSED, source.exposed()), (settings) -> {
-            return unwaxedBlockFactory.apply(WeatheringCopper.WeatherState.EXPOSED, settings, source.exposed());
+        Block exposed = register("exposed_" + baseId, settingsFromOxidationLevel.apply(WeatheringCopper.WeatherState.EXPOSED, source.weathering().exposed()), (settings) -> {
+            return unwaxedBlockFactory.apply(WeatheringCopper.WeatherState.EXPOSED, settings, source.weathering().exposed());
         });
-        Block weathered = register("weathered_" + baseId, settingsFromOxidationLevel.apply(WeatheringCopper.WeatherState.WEATHERED, source.weathered()), (settings) -> {
-            return unwaxedBlockFactory.apply(WeatheringCopper.WeatherState.WEATHERED, settings, source.weathered());
+        Block weathered = register("weathered_" + baseId, settingsFromOxidationLevel.apply(WeatheringCopper.WeatherState.WEATHERED, source.weathering().weathered()), (settings) -> {
+            return unwaxedBlockFactory.apply(WeatheringCopper.WeatherState.WEATHERED, settings, source.weathering().weathered());
         });
-        Block oxidized = register("oxidized_" + baseId, settingsFromOxidationLevel.apply(WeatheringCopper.WeatherState.OXIDIZED, source.oxidized()), (settings) -> {
-            return unwaxedBlockFactory.apply(WeatheringCopper.WeatherState.OXIDIZED, settings, source.oxidized());
+        Block oxidized = register("oxidized_" + baseId, settingsFromOxidationLevel.apply(WeatheringCopper.WeatherState.OXIDIZED, source.weathering().oxidized()), (settings) -> {
+            return unwaxedBlockFactory.apply(WeatheringCopper.WeatherState.OXIDIZED, settings, source.weathering().oxidized());
         });
 
-        Block unaffectedWaxed = register("waxed_" + baseId, settingsFromOxidationLevel.apply(WeatheringCopper.WeatherState.UNAFFECTED, source.waxed()), (settings) -> {
-            return waxedBlockFactory.apply(settings, source.waxed());
+        Block unaffectedWaxed = register("waxed_" + baseId, settingsFromOxidationLevel.apply(WeatheringCopper.WeatherState.UNAFFECTED, source.waxed().unaffected()), (settings) -> {
+            return waxedBlockFactory.apply(settings, source.waxed().unaffected());
         });
-        Block exposedWaxed = register("waxed_exposed_" + baseId, settingsFromOxidationLevel.apply(WeatheringCopper.WeatherState.EXPOSED, source.waxedExposed()), (settings) -> {
-            return waxedBlockFactory.apply(settings, source.waxedExposed());
+        Block exposedWaxed = register("waxed_exposed_" + baseId, settingsFromOxidationLevel.apply(WeatheringCopper.WeatherState.EXPOSED, source.waxed().exposed()), (settings) -> {
+            return waxedBlockFactory.apply(settings, source.waxed().exposed());
         });
-        Block weatheredWaxed = register("waxed_weathered_" + baseId, settingsFromOxidationLevel.apply(WeatheringCopper.WeatherState.WEATHERED, source.waxedWeathered()), (settings) -> {
-            return waxedBlockFactory.apply(settings, source.waxedWeathered());
+        Block weatheredWaxed = register("waxed_weathered_" + baseId, settingsFromOxidationLevel.apply(WeatheringCopper.WeatherState.WEATHERED, source.waxed().weathered()), (settings) -> {
+            return waxedBlockFactory.apply(settings, source.waxed().weathered());
         });
-        Block oxidizedWaxed = register("waxed_oxidized_" + baseId, settingsFromOxidationLevel.apply(WeatheringCopper.WeatherState.OXIDIZED, source.waxedOxidized()), (settings) -> {
-            return waxedBlockFactory.apply(settings, source.waxedOxidized());
+        Block oxidizedWaxed = register("waxed_oxidized_" + baseId, settingsFromOxidationLevel.apply(WeatheringCopper.WeatherState.OXIDIZED, source.waxed().oxidized()), (settings) -> {
+            return waxedBlockFactory.apply(settings, source.waxed().oxidized());
         });
-        return new WeatheringCopperBlocks(unaffected, exposed, weathered, oxidized, unaffectedWaxed, exposedWaxed, weatheredWaxed, oxidizedWaxed);
+        return new WeatheringCopperCollection<>(new WeatheringCopperCollection.ByState<>(unaffected, exposed, weathered, oxidized),
+                new WeatheringCopperCollection.ByState<>(unaffectedWaxed, exposedWaxed, weatheredWaxed, oxidizedWaxed));
     }
 }
